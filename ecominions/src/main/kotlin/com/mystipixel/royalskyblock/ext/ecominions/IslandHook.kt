@@ -75,22 +75,29 @@ object IslandHook {
         }
 
         private fun wrap(island: Island, profile: Profile, at: Location?): Any =
-            Proxy.newProxyInstance(islandClass.classLoader, arrayOf(islandClass), IslandHandler(island, profile, at, logger))
+            Proxy.newProxyInstance(islandClass.classLoader, arrayOf(islandClass), IslandHandler(island, profile.id(), profile, at, logger))
     }
 
     private class IslandHandler(
         val island: Island,
-        private val profile: Profile,
+        // the profile's id, not the object: RoyalSkyblock swaps in a fresh Profile when its roster changes, and
+        // EcoMinions keeps this island for as long as the minion is loaded
+        private val profileId: UUID,
+        private val initial: Profile,
         // where the minion is or is going: privileges there also need the spot inside the border
         private val at: Location?,
         private val logger: Logger
     ) : InvocationHandler {
+        // the current copy from RoyalSkyblock's cache, never a blocking read: EcoMinions asks often
+        private val profile: Profile
+            get() = RoyalSkyblockPlugin.get().profiles().peekProfileOffline(profileId) ?: initial
+
         override fun invoke(proxy: Any, method: Method, args: Array<out Any?>?): Any? = when (method.name) {
             "getProvider" -> ID
             "getId" -> island.id().toString()
             "getOwner" -> profile.owner()
             "members" -> members()
-            "isMember" -> (args!![0] as UUID).let { it == profile.owner() || profile.isMember(it) }
+            "isMember" -> (args!![0] as UUID).let { uuid -> profile.let { it.owner() == uuid || it.isMember(uuid) } }
             "isAllowed" -> try {
                 isAllowed(args!![0] as Player, (args[1] as Enum<*>).name)
             } catch (failed: RuntimeException) {
@@ -106,13 +113,14 @@ object IslandHook {
             else -> objectMethod(proxy, method, args, "MinionIsland[${island.id()}]")
         }
 
-        private fun members(): Collection<UUID> = profile.members().map { it.uuid() }.toSet() + profile.owner()
+        private fun members(): Collection<UUID> = profile.let { p -> p.members().map { it.uuid() }.toSet() + p.owner() }
 
         private fun isAllowed(player: Player, privilege: String): Boolean {
             if (player.hasPermission("royalskyblock.bypass")) {
                 return true
             }
             val uuid = player.uniqueId
+            val profile = profile
             val role = if (uuid == profile.owner()) IslandRole.OWNER else profile.roleOf(uuid)
             val onRoster = role.weight() >= IslandRole.MEMBER.weight()
             // a roster member acts for the profile they are on: their other profiles must stay apart
