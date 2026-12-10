@@ -7,7 +7,8 @@ import org.bukkit.OfflinePlayer
 import org.bukkit.event.Event
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
-import org.bukkit.plugin.Plugin
+import org.bukkit.scheduler.BukkitTask
+import com.willfp.eco.core.EcoPlugin
 import java.lang.reflect.Method
 import java.util.UUID
 import java.util.logging.Logger
@@ -20,6 +21,10 @@ import java.util.logging.Logger
  * Checked when a minion loads (an island that was unloaded when the member left) and every few seconds
  * for loaded islands, so it needs no event from RoyalSkyblock and also settles minions left by members
  * who were removed before this was installed.
+ *
+ * eco's reload cancels every task of the host and then re-runs its create-tasks step, so the sweep is
+ * started again from [EcoPlugin.onCreateTasks]; a timer started only once dies at the first reload (the
+ * one eco runs at startup included).
  */
 object CoopMinions {
 
@@ -28,6 +33,8 @@ object CoopMinions {
     private const val SWEEP_TICKS = 100L
 
     private object Listening : Listener
+
+    private var sweep: BukkitTask? = null
 
     private class Access(
         val minions: Any,
@@ -38,7 +45,7 @@ object CoopMinions {
     )
 
     /** True once registered. Call after every plugin has enabled. */
-    fun register(owner: Plugin, logger: Logger): Boolean {
+    fun register(owner: EcoPlugin, logger: Logger): Boolean {
         val ecoMinions = Bukkit.getPluginManager().getPlugin("EcoMinions") ?: return false
         val loader = ecoMinions.javaClass.classLoader
         val apiClass = Class.forName(API, false, loader)
@@ -63,14 +70,21 @@ object CoopMinions {
             }
         }, owner)
 
-        Bukkit.getScheduler().runTaskTimer(owner, Runnable {
+        startSweep(owner, access, logger)
+        owner.onCreateTasks { startSweep(owner, access, logger) }
+        return true
+    }
+
+    // (re)start the sweep; a reload has usually cancelled the previous one already
+    private fun startSweep(owner: EcoPlugin, access: Access, logger: Logger) {
+        sweep?.takeUnless { it.isCancelled }?.cancel()
+        sweep = Bukkit.getScheduler().runTaskTimer(owner, Runnable {
             for (minion in access.all.invoke(access.minions) as Collection<*>) {
                 if (minion != null) {
                     settle(access, minion, logger)
                 }
             }
         }, SWEEP_TICKS, SWEEP_TICKS)
-        return true
     }
 
     // hand a minion whose owner is no longer on its island to the island's owner
