@@ -79,9 +79,6 @@ object MinionTriggers {
         val getOwner = minion.minionType.getMethod("getOwner")
         val getDrops = minion.eventClass.getMethod("getDrops")
         return Binding(minion, OWNER_MINE) { event, it ->
-            if ((event as? Cancellable)?.isCancelled == true) {
-                return@Binding null
-            }
             val ownerId = getOwner.invoke(it) as? UUID ?: return@Binding null
             val player = Bukkit.getPlayer(ownerId) ?: return@Binding null
             val drops = (getDrops.invoke(event) as? List<*>)?.sumOf { (it as? ItemStack)?.amount ?: 0 } ?: 0
@@ -140,6 +137,10 @@ object MinionTriggers {
         }
 
         private fun dispatch(event: Event) {
+            // a cancelled event didn't happen (EcoMinions skips the fuelling or the drop), so it must not reward
+            if ((event as? Cancellable)?.isCancelled == true) {
+                return
+            }
             try {
                 val minion = access.getMinion.invoke(event) ?: return
                 val (player, value) = target(event, minion) ?: return
