@@ -1,3 +1,19 @@
+## 2026.50.0 - 2026-12-10
+
+### Features
+- minions left by a former coop member pass to the island owner (`ac22be2`)
+- per-island minion limit (base + minions upgrade), enforced on MinionPlaceEvent (`1a583a0`)
+- register RoyalSkyblock islands with EcoMinions' island API (`5b00dc7`)
+
+### Fixes
+- minion triggers skip cancelled EcoMinions events (`c820f55`)
+
+### Other
+- Count minions in unloaded chunks toward the island cap; read island members fresh (`1ece333`)
+- Restart the coop minion sweep after eco reloads cancel it (`7c6f4a2`)
+- Add minion_owner_mine, fired for the owner when their minion mines (`97b870a`)
+- Leave minion_pickup, minion_place and minion_upgrade to EcoMinions (`06936f8`)
+
 ## 2026.41.0 - 2026-10-10
 
 ### Fixes
