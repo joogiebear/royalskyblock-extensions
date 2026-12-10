@@ -56,6 +56,13 @@ class EcoMinionsExtension(plugin: EcoPlugin) : Extension(plugin) {
                 logger.severe("Could not register RoyalSkyblock islands with EcoMinions: $failed")
             }
             try {
+                if (CoopMinions.register(plugin, logger)) {
+                    logger.info("Minions left by former island members pass to the island owner.")
+                }
+            } catch (failed: Throwable) {
+                logger.severe("Could not register coop minion hand-over: $failed")
+            }
+            try {
                 if (IslandMinionLimit.register(plugin, loadConfig().getConfigurationSection("island-limit"), logger)) {
                     logger.info("Island minion limits on: each island's cap is island-limit.base plus its"
                             + " minions upgrade.")
