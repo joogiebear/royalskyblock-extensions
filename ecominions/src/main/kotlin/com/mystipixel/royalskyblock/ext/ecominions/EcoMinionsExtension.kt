@@ -55,6 +55,14 @@ class EcoMinionsExtension(plugin: EcoPlugin) : Extension(plugin) {
             } catch (failed: Throwable) {
                 logger.severe("Could not register RoyalSkyblock islands with EcoMinions: $failed")
             }
+            try {
+                if (IslandMinionLimit.register(plugin, loadConfig().getConfigurationSection("island-limit"), logger)) {
+                    logger.info("Island minion limits on: each island's cap is island-limit.base plus its"
+                            + " minions upgrade.")
+                }
+            } catch (failed: Throwable) {
+                logger.severe("Could not register island minion limits: $failed")
+            }
         })
 
         try {
@@ -65,6 +73,34 @@ class EcoMinionsExtension(plugin: EcoPlugin) : Extension(plugin) {
             }
         } catch (failed: Throwable) {
             logger.severe("Could not register minion_count_above: $failed")
+        }
+    }
+
+    // extensions/<name>/config.yml, not getDataFolder() (the host's folder). The default is copied out of this
+    // jar by hand: getResourceAsStream("/config.yml") resolves parent-first and returns the host's config.yml.
+    private fun loadConfig(): org.bukkit.configuration.file.FileConfiguration {
+        val dir = java.io.File(java.io.File(plugin.dataFolder, "extensions"), name)
+        val file = java.io.File(dir, "config.yml")
+        return try {
+            if (!file.exists()) {
+                if (!dir.exists() && !dir.mkdirs()) {
+                    throw java.io.IOException("could not create $dir")
+                }
+                java.util.jar.JarFile(getFile()).use { jar ->
+                    val entry = jar.getJarEntry("config.yml") ?: throw java.io.IOException("config.yml missing from jar")
+                    jar.getInputStream(entry).use { java.nio.file.Files.copy(it, file.toPath()) }
+                }
+                logger.info("Wrote default config to ${file.path}.")
+            }
+            org.bukkit.configuration.file.YamlConfiguration().apply { load(file) }
+        } catch (problem: Exception) {
+            // a typo must not silently lift the cap: fall back to the bundled values, loudly
+            logger.severe("Could not read $file (${problem.message}); using the default island limits.")
+            org.bukkit.configuration.file.YamlConfiguration().apply {
+                set("island-limit.enabled", true)
+                set("island-limit.base", 5)
+                set("island-limit.upgrade", "minions")
+            }
         }
     }
 

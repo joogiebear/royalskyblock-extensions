@@ -1,0 +1,16 @@
+# EcoMinions extension for RoyalSkyblock.
+
+# How many minions an island may hold. Each profile has its own island, so this is a per-profile cap,
+# and everyone on the island (owner and coop members) shares it.
+#
+# Turn EcoMinions' own per-player and per-island limits off (EcoMinions config.yml:
+# limits.per-player.enabled: false, limits.per-island.enabled: false), or both caps apply.
+island-limit:
+  enabled: true
+  # Minions every island may hold before any upgrade.
+  base: 5
+  # The RoyalSkyblock upgrade track whose tier value adds to the base (upgrades/minions.yml).
+  # Its tier 'value' is the total bonus at that tier. Leave empty for no upgrade.
+  upgrade: minions
+  # Shown to the player when the island is full. %limit% is the island's cap.
+  message: "&cThis island already has &e%limit% &cminions. Upgrade Minion Slots to place more."
