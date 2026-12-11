@@ -48,7 +48,7 @@ public final class EcoMobsExtension extends Extension {
         this.config = loadConfig();
 
         try {
-            host.integrations().registerMobProvider(new EcoMobsProvider());
+            host.integrations().registerMobProvider(new EcoMobsProvider(getLogger()));
         } catch (Throwable failed) {
             getLogger().severe("Could not register the EcoMobs backend: " + failed);
             return;
@@ -111,8 +111,13 @@ public final class EcoMobsExtension extends Extension {
                 writeBundledDefault(file);
                 getLogger().info("Wrote default config to " + file.getPath() + ".");
             }
-            return YamlConfiguration.loadConfiguration(file);
+            return ExtensionConfig.parse(file, config, getLogger());
         } catch (IOException problem) {
+            if (config != null) {
+                getLogger().severe("Could not read " + file + " (" + problem.getMessage()
+                        + "); keeping the settings already loaded.");
+                return config;
+            }
             getLogger().warning("Could not read " + file + " (" + problem.getMessage()
                     + "), running on defaults.");
             return new YamlConfiguration();
