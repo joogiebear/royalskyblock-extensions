@@ -1,3 +1,9 @@
+## 2026.50.1 - 2026-12-10
+
+### Fixes
+- EcoMobs, EcoSkills and EcoMinions hooks now log when they cannot read the plugin instead of failing silently (`b7279cb`)
+- a typo in config.yml no longer switches mob strength scaling back on (`5736b8e`)
+
 ## 2026.50.0 - 2026-12-10
 
 ### Features
