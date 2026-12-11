@@ -14,8 +14,11 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
 
 /**
  * Scales a spawned EcoMob's health and damage by the level of the island it appeared on.
@@ -36,6 +39,8 @@ public final class StrengthBridge implements Listener {
     private final Method getMob;
     private final Method getEntity;
     private final Method getReason;              // null if EcoMobs stops exposing it
+    // a scaling error is logged once, not once per spawn
+    private final AtomicBoolean loggedFailure = new AtomicBoolean();
 
     // used when strength.spawn-reasons is absent: everything but spawners and eggs
     private static final List<String> DEFAULT_REASONS = List.of("COMMAND", "NATURAL", "TOTEM");
@@ -79,6 +84,7 @@ public final class StrengthBridge implements Listener {
                     owner);
             return true;
         } catch (Throwable notEcoMobs) {
+            extension.getLogger().log(Level.WARNING, "Could not hook EcoMobs' spawn event", notEcoMobs);
             return false;
         }
     }
@@ -88,7 +94,13 @@ public final class StrengthBridge implements Listener {
         try {
             scaleSpawn(event);
         } catch (Throwable failed) {
-            // degrade to "this mob is not scaled"
+            // degrade to "this mob is not scaled", and say so once
+            Throwable cause = failed instanceof InvocationTargetException wrapped && wrapped.getCause() != null
+                    ? wrapped.getCause() : failed;
+            if (loggedFailure.compareAndSet(false, true)) {
+                extension.getLogger().log(Level.WARNING, "Could not scale an EcoMobs mob to island level; it "
+                        + "spawned unscaled (later scaling errors are not logged)", cause);
+            }
         }
     }
 

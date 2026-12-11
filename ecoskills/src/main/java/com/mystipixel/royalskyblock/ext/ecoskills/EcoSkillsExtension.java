@@ -28,7 +28,7 @@ public final class EcoSkillsExtension extends Extension {
         }
 
         try {
-            host.integrations().registerProgressionProvider(new EcoSkillsProgression());
+            host.integrations().registerProgressionProvider(new EcoSkillsProgression(getLogger()));
         } catch (Throwable failed) {
             getLogger().severe("Could not register the EcoSkills backend: " + failed);
             return;
