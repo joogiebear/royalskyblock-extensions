@@ -5,6 +5,8 @@ import com.mystipixel.royalskyblock.hooks.CombatLevelSource;
 import org.bukkit.Bukkit;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.logging.Logger;
+
 /**
  * EcoSkills as a RoyalSkyblock progression backend. Which skill counts as "combat" and which stat as
  * "intimidation" is RoyalSkyblock config, so this extension ships no config of its own.
@@ -13,6 +15,14 @@ public final class EcoSkillsProgression implements ProgressionProvider {
 
     static final String ID = "ecoskills";
 
+    private final Logger logger;
+    // EcoSkills was installed and could not be wired: it will not change until a restart
+    private volatile boolean unwirable;
+
+    public EcoSkillsProgression(Logger logger) {
+        this.logger = logger;
+    }
+
     @Override
     public String id() {
         return ID;
@@ -20,7 +30,7 @@ public final class EcoSkillsProgression implements ProgressionProvider {
 
     @Override
     public boolean available() {
-        return Bukkit.getPluginManager().isPluginEnabled("EcoSkills");
+        return Bukkit.getPluginManager().isPluginEnabled("EcoSkills") && !unwirable;
     }
 
     /**
@@ -29,13 +39,21 @@ public final class EcoSkillsProgression implements ProgressionProvider {
      */
     @Override
     public @Nullable CombatLevelSource skill(String skillId, int fallback) {
-        EcoSkillsLookup lookup = EcoSkillsLookup.skill(skillId, fallback);
-        return lookup.wired() ? lookup : null;
+        return wiredOrNull(EcoSkillsLookup.skill(skillId, fallback, logger));
     }
 
     @Override
     public @Nullable CombatLevelSource stat(String statId, int fallback) {
-        EcoSkillsLookup lookup = EcoSkillsLookup.stat(statId, fallback);
-        return lookup.wired() ? lookup : null;
+        return wiredOrNull(EcoSkillsLookup.stat(statId, fallback, logger));
+    }
+
+    private @Nullable CombatLevelSource wiredOrNull(EcoSkillsLookup lookup) {
+        if (lookup.wired()) {
+            return lookup;
+        }
+        if (Bukkit.getPluginManager().isPluginEnabled("EcoSkills")) {
+            unwirable = true;                    // installed but reshaped: say unavailable, not healthy
+        }
+        return null;
     }
 }

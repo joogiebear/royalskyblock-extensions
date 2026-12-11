@@ -32,7 +32,7 @@ class EcoMinionsExtension(plugin: EcoPlugin) : Extension(plugin) {
 
         // each wrapped and reported separately: an extension that throws in onEnable disables its host
         try {
-            if (MinionTriggers.register(plugin)) {
+            if (MinionTriggers.register(plugin, logger)) {
                 logger.info("Registered minion triggers (minion_fuel, minion_owner_mine).")
             } else {
                 logger.warning("EcoMinions is installed but its events could not be read: minion triggers are off.")

@@ -11,8 +11,12 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.logging.Level
+import java.util.logging.Logger
 
 /**
  * Adds the minion triggers EcoMinions doesn't provide to players, usable from any eco plugin's config.
@@ -49,7 +53,7 @@ object MinionTriggers {
      * so a config referencing them gets an unknown-id error rather than silence, and resolves both
      * events first so it is all or nothing.
      */
-    fun register(owner: Plugin): Boolean {
+    fun register(owner: Plugin, logger: Logger): Boolean {
         val ecoMinions = Bukkit.getPluginManager().getPlugin("EcoMinions") ?: return false
         val loader = ecoMinions.javaClass.classLoader
         val bindings = try {
@@ -57,9 +61,10 @@ object MinionTriggers {
             Class.forName(API_CLASS, false, loader)
             listOf(fuel(loader), ownerMine(loader))
         } catch (notEcoMinions: Throwable) {
+            logger.log(Level.WARNING, "Could not read EcoMinions' events", notEcoMinions)
             return false
         }
-        bindings.forEach { it.bind(owner) }
+        bindings.forEach { it.bind(owner, logger) }
         return true
     }
 
@@ -124,7 +129,12 @@ object MinionTriggers {
         val trigger: RoyalTrigger,
         val target: (Event, Any) -> Pair<Player, Double>?
     ) {
-        fun bind(owner: Plugin) {
+        // a dispatch error is logged once per trigger, not once per event
+        private val loggedFailure = AtomicBoolean()
+        private var logger: Logger? = null
+
+        fun bind(owner: Plugin, logger: Logger) {
+            this.logger = logger
             Triggers.register(trigger)
 
             Bukkit.getPluginManager().registerEvent(
@@ -152,7 +162,15 @@ object MinionTriggers {
                 )
             } catch (failed: Throwable) {
                 // EcoMinions changed shape: drop this dispatch rather than throw inside another
-                // plugin's event
+                // plugin's event, and say so once
+                if (loggedFailure.compareAndSet(false, true)) {
+                    val cause = (failed as? InvocationTargetException)?.cause ?: failed
+                    logger?.log(
+                        Level.WARNING,
+                        "Could not fire ${trigger.id}; it will not fire for this event (later errors are not logged)",
+                        cause
+                    )
+                }
             }
         }
     }
